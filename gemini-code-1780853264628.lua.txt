@@ -1,0 +1,348 @@
+-- Delta Client-Side Environment & Troll Hub (30 Commands)
+-- Paste this completely into your executor and execute.
+-- Prefix is ; (Example: ;speed 100 or ;night)
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+
+local PREFIX = ";"
+
+-- Simple custom client-side output notifier
+local function notify(msg)
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "Delta EnvHub",
+        Text = msg,
+        Duration = 3
+    })
+end
+
+-- Helper to find players by a partial name string
+local function getPlayer(str)
+    if not str then return {} end
+    if str == "me" then return {LocalPlayer} end
+    if str == "all" then return Players:GetPlayers() end
+    if str == "others" then
+        local t = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then table.insert(t, p) end
+        end
+        return t
+    end
+    
+    local found = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if string.sub(string.lower(p.Name), 1, #str) == string.lower(str) or string.sub(string.lower(p.DisplayName), 1, #str) == string.lower(str) then
+            table.insert(found, p)
+        end
+    end
+    return found
+end
+
+local Commands = {}
+
+-- ==========================================
+-- 1. LOCAL ENVIRONMENT COMMANDS (10)
+-- ==========================================
+
+Commands.day = function()
+    Lighting.TimeOfDay = "12:00:00"
+end
+
+Commands.night = function()
+    Lighting.TimeOfDay = "00:00:00"
+end
+
+Commands.nofog = function()
+    Lighting.FogEnd = 999999
+    Lighting.FogStart = 999999
+end
+
+Commands.thickfog = function()
+    Lighting.FogEnd = 100
+    Lighting.FogStart = 0
+    Lighting.FogColor = Color3.fromRGB(40, 40, 40)
+end
+
+Commands.matrix = function()
+    Lighting.Ambient = Color3.fromRGB(0, 255, 0)
+    Lighting.OutdoorAmbient = Color3.fromRGB(0, 30, 0)
+end
+
+Commands.fpscap = function(args)
+    local cap = tonumber(args[1]) or 60
+    setfpscap(cap) -- Native executor function
+    notify("FPS Capped to " .. cap)
+end
+
+Commands.gravity = function(args)
+    local amt = tonumber(args[1]) or 196.2
+    Workspace.Gravity = amt
+end
+
+Commands.blur = function(args)
+    local amt = tonumber(args[1]) or 15
+    local b = Lighting:FindFirstChild("DeltaBlur") or Instance.new("BlurEffect", Lighting)
+    b.Name = "DeltaBlur"
+    b.Size = amt
+end
+
+Commands.unblur = function()
+    local b = Lighting:FindFirstChild("DeltaBlur")
+    if b then b:Destroy() end
+end
+
+Commands.clearinstances = function()
+    -- Clears client lag objects (decals, effects) local to you
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Explosion") or obj:IsA("Sparkles") or obj:IsA("Fire") then
+            obj:Destroy()
+        end
+    end
+    notify("Cleared client effects!")
+end
+
+
+-- ==========================================
+-- 2. CLIENT PLAYER UTILITIES (10)
+-- ==========================================
+
+Commands.speed = function(args)
+    local amt = tonumber(args[1]) or 16
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = amt
+    end
+end
+
+Commands.jp = function(args)
+    local amt = tonumber(args[1]) or 50
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        hum.UseJumpPower = true
+        hum.JumpPower = amt
+    end
+end
+
+Commands.hipheight = function(args)
+    local amt = tonumber(args[1]) or 0
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid").HipHeight = amt
+    end
+end
+
+Commands.infjump = function()
+    if _G.InfJumpHook then _G.InfJumpHook:Disconnect() end
+    _G.InfJumpHook = game:GetService("UserInputService").JumpRequest:Connect(function()
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+            LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+        end
+    end)
+    notify("Infinite Jump Enabled")
+end
+
+Commands.uninfjump = function()
+    if _G.InfJumpHook then 
+        _G.InfJumpHook:Disconnect() 
+        _G.InfJumpHook = nil
+        notify("Infinite Jump Disabled")
+    end
+end
+
+Commands.noclip = function()
+    _G.Noclip = true
+    if _G.NoclipLoop then _G.NoclipLoop:Disconnect() end
+    _G.NoclipLoop = RunService.Stepped:Connect(function()
+        if _G.Noclip and LocalPlayer.Character then
+            for _, v in ipairs(LocalPlayer.Character:GetDescendants()) do
+                if v:IsA("BasePart") then v.CanCollide = false end
+            end
+        end
+    end)
+    notify("Noclip Enabled")
+end
+
+Commands.clip = function()
+    _G.Noclip = false
+    if _G.NoclipLoop then _G.NoclipLoop:Disconnect() end
+    notify("Noclip Disabled")
+end
+
+Commands.to = function(args)
+    local targets = getPlayer(args[1])
+    if targets[1] and targets[1].Character and LocalPlayer.Character then
+        local targetRoot = targets[1].Character:FindFirstChild("HumanoidRootPart")
+        local myRoot = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if targetRoot and myRoot then
+            myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, -3)
+        end
+    end
+end
+
+Commands.sit = function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid").Sit = true
+    end
+end
+
+Commands.view = function(args)
+    local targets = getPlayer(args[1])
+    if targets[1] and targets[1].Character then
+        Workspace.CurrentCamera.CameraSubject = targets[1].Character:FindFirstChildOfClass("Humanoid")
+        notify("Viewing: " .. targets[1].Name)
+    end
+end
+
+Commands.unview = function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        Workspace.CurrentCamera.CameraSubject = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        notify("Cam Reset")
+    end
+end
+
+
+-- ==========================================
+-- 3. CLIENT TROLL / SIMULATED PHYSICS (10)
+-- ==========================================
+
+Commands.fling = function(args)
+    -- Client-side physics exploitation fling method
+    local targets = getPlayer(args[1])
+    if not targets[1] or not LocalPlayer.Character then return end
+    local targetRoot = targets[1].Character:FindFirstChild("HumanoidRootPart")
+    local myRoot = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    
+    if targetRoot and myRoot then
+        local savedPos = myRoot.CFrame
+        notify("Attempting Fling...")
+        
+        -- Extreme spinning momentum exploit loop
+        local bV = Instance.new("BodyVelocity", myRoot)
+        bV.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        bV.Velocity = Vector3.new(10000, 10000, 10000)
+        
+        for i = 1, 50 do
+            if not targetRoot then break end
+            myRoot.CFrame = targetRoot.CFrame * CFrame.Angles(math.rad(math.random(0,360)), math.rad(math.random(0,360)), 0)
+            task.wait()
+        end
+        
+        bV:Destroy()
+        myRoot.CFrame = savedPos
+    end
+end
+
+Commands.fakefreeze = function(args)
+    local targets = getPlayer(args[1])
+    for _, p in ipairs(targets) do
+        if p.Character then
+            for _, part in ipairs(p.Character:GetChildren()) do
+                if part:IsA("BasePart") then part.Anchored = true end
+            end
+        end
+    end
+    notify("Simulating Freeze (Client Visual Only)")
+end
+
+Commands.fakethaw = function(args)
+    local targets = getPlayer(args[1])
+    for _, p in ipairs(targets) do
+        if p.Character then
+            for _, part in ipairs(p.Character:GetChildren()) do
+                if part:IsA("BasePart") then part.Anchored = false end
+            end
+        end
+    end
+end
+
+Commands.naked = function(args)
+    local targets = getPlayer(args[1])
+    for _, p in ipairs(targets) do
+        if p.Character then
+            for _, item in ipairs(p.Character:GetChildren()) do
+                if item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic") then
+                    item:Destroy()
+                end
+            end
+        end
+    end
+end
+
+Commands.invisibleparts = function()
+    for _, part in ipairs(Workspace:GetDescendants()) do
+        if part:IsA("BasePart") and not part:IsDescendantOf(Players) then
+            part.Transparency = 1
+        end
+    end
+    notify("All world map parts set invisible")
+end
+
+Commands.wireframe = function()
+    -- Native debug wireframe mode available in advanced core engines
+    game:GetService("GuidService").HtmlWindowAvailable = true -- basic internal engine toggle exploit
+    settings().Rendering.DrawPrimitiveCount = true
+    notify("Engine Diagnostics Active")
+end
+
+Commands.fakesize = function(args)
+    local scale = tonumber(args[1]) or 3
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Head") then
+        local head = LocalPlayer.Character.Head
+        local mesh = head:FindFirstChildOfClass("SpecialMesh")
+        if mesh then mesh.Scale = Vector3.new(scale, scale, scale) end
+    end
+end
+
+Commands.unanchormap = function()
+    -- Troll physics bypass - unanchors items with network ownership vulnerability
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and not obj.Anchored == false and not obj:IsDescendantOf(Players) then
+            obj.Anchored = false
+        end
+    end
+    notify("Attempted Map Breakdown!")
+end
+
+Commands.localexplosion = function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        local ex = Instance.new("Explosion")
+        ex.Position = LocalPlayer.Character.HumanoidRootPart.Position
+        ex.Parent = Workspace
+    end
+end
+
+Commands.cmds = function()
+    print("======== DELTA HUB COMMANDS ========")
+    for name, _ in pairs(Commands) do
+        print(PREFIX .. name)
+    end
+    print("====================================")
+    notify("Check your Developer Console (F9) for text lists!")
+end
+
+
+-- ==========================================
+-- EXECUTOR CHAT INTERCEPTOR
+-- ==========================================
+
+local function handleChat(msg)
+    if string.sub(msg, 1, 1) == PREFIX then
+        local cleanMsg = string.sub(msg, 2)
+        local args = string.split(cleanMsg, " ")
+        local cmdName = string.lower(table.remove(args, 1))
+        
+        if Commands[cmdName] then
+            local success, err = pcall(function()
+                Commands[cmdName](args)
+            end)
+            if not success then
+                warn("Command error: " .. tostring(err))
+            end
+        end
+    end
+end
+
+-- Connect to chat processing hooks cleanly inside script environments
+LocalPlayer.Chatted:Connect(handleChat)
+notify("Loaded! Type ;cmds to review options.")
